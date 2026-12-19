@@ -271,7 +271,8 @@ SOFTWARE
 
 APPEARANCE AND VEHICLE PREVIEWS
 
-Use Dark mode at the top right. The preference is remembered.
+The app follows the Windows, macOS, or desktop theme setting. Use Dark mode
+at the top right to choose an explicit appearance; this override is remembered.
 Supported vehicle materials use approximate paint, rubber, glass and lights.
 Load the body and wheel resources, select a vehicle fragment with wheel mounts,
 and choose Assemble vehicle. Export OBJ saves assembled geometry.

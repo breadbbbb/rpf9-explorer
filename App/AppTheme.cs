@@ -1,8 +1,10 @@
 using RpfPreview.Core;
 using System.IO;
+using System.Security;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Media;
+using Microsoft.Win32;
 
 namespace RpfPreview.App;
 
@@ -14,15 +16,44 @@ internal static class AppTheme
 
     public static void Initialize()
     {
-        bool dark = false;
+        SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
+        SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
+        Apply(TryReadPreference(out bool preference) ? preference : GetWindowsDarkModePreference());
+    }
+
+    private static bool TryReadPreference(out bool dark)
+    {
+        dark = false;
         try
         {
             var file = new FileInfo(LocalPath.Require(PreferencePath));
-            if (file.Exists && file.Length <= 4096)
-                dark = JsonSerializer.Deserialize<Preference>(File.ReadAllText(file.FullName))?.DarkMode == true;
+            if (!file.Exists || file.Length > 4096)
+                return false;
+            dark = JsonSerializer.Deserialize<Preference>(File.ReadAllText(file.FullName))?.DarkMode == true;
+            return true;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { }
-        Apply(dark);
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { return false; }
+    }
+
+    private static bool GetWindowsDarkModePreference()
+    {
+        try
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
+            if (key?.GetValue("AppsUseLightTheme") is int appsUseLightTheme)
+                return appsUseLightTheme == 0;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException) { }
+        return false;
+    }
+
+    private static void OnUserPreferenceChanged(object sender, UserPreferenceChangedEventArgs e)
+    {
+        if (e.Category != UserPreferenceCategory.General)
+            return;
+        if (TryReadPreference(out _))
+            return;
+        Application.Current.Dispatcher.BeginInvoke(() => Apply(GetWindowsDarkModePreference()));
     }
 
     public static bool Set(bool dark)
