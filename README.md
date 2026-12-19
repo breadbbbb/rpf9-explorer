@@ -85,7 +85,7 @@ Integrations using `RpfPreview.Core` can load local BC1/BC3/BC4/BC5 history tabl
 
 ## Appearance
 
-Use the **Dark mode** switch at the top right to change the app's appearance. Buttons, file lists, navigation, and preview details follow the selected theme. The setting is remembered when the app reopens.
+The app follows the Windows, macOS, or desktop theme setting on the first launch and while the app is open. Use the **Dark mode** switch at the top right to choose an explicit appearance; this override is remembered when the app reopens.
 
 ## Vehicle previews
 

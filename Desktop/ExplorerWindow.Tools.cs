@@ -4,6 +4,7 @@ using Avalonia.Input;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform.Storage;
 using Avalonia.Styling;
+using Avalonia.Threading;
 using RpfPreview.Core;
 using System.Collections.ObjectModel;
 using System.Text.Json;
@@ -13,23 +14,59 @@ namespace RpfExplorer.Desktop;
 public partial class ExplorerWindow
 {
     private string? folder, container;
+    private bool followingSystemTheme, applyingSystemTheme;
     private CancellationTokenSource thumbnails = new();
     private readonly List<Bitmap> thumbnailImages = [];
     private static string ThemeFile => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "rpf9-explorer", "appearance");
     private WorkspaceAsset[] SelectedRows() => Assets.SelectedItems?.OfType<Row>().Select(r => r.Asset).ToArray() ?? [];
     private void SaveTheme()
     {
+        if (applyingSystemTheme)
+            return;
+        followingSystemTheme = false;
         try { Directory.CreateDirectory(Path.GetDirectoryName(ThemeFile)!); File.WriteAllText(ThemeFile, Dark.IsChecked == true ? "dark" : "light"); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Status.Text = ex.Message; }
+    }
+
+    private void OnActualThemeVariantChanged(object? sender, EventArgs e)
+    {
+        if (!followingSystemTheme)
+            return;
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (!followingSystemTheme)
+                return;
+            applyingSystemTheme = true;
+            try { Dark.IsChecked = Application.Current?.ActualThemeVariant == ThemeVariant.Dark; }
+            finally { applyingSystemTheme = false; }
+        });
     }
 
     private void WireTools()
     {
         Type.ItemsSource = new[] { "all", "image", "model", "audio", "video", "metadata", "shader", "animation", "archive" };
         Type.SelectedIndex = 0;
-        try { Dark.IsChecked = !File.Exists(ThemeFile) || File.ReadAllText(ThemeFile) != "light"; }
-        catch (IOException) { }
-        RequestedThemeVariant = Dark.IsChecked == true ? ThemeVariant.Dark : ThemeVariant.Light;
+        try
+        {
+            if (File.Exists(ThemeFile))
+            {
+                followingSystemTheme = false;
+                Dark.IsChecked = File.ReadAllText(ThemeFile) != "light";
+                RequestedThemeVariant = Dark.IsChecked == true ? ThemeVariant.Dark : ThemeVariant.Light;
+            }
+            else
+            {
+                followingSystemTheme = true;
+                Dark.IsChecked = Application.Current?.ActualThemeVariant == ThemeVariant.Dark;
+                RequestedThemeVariant = ThemeVariant.Default;
+            }
+        }
+        catch (IOException)
+        {
+            followingSystemTheme = true;
+            Dark.IsChecked = Application.Current?.ActualThemeVariant == ThemeVariant.Dark;
+            RequestedThemeVariant = ThemeVariant.Default;
+        }
         Type.SelectionChanged += async (_, _) => { if (!updating) await Filter(); };
         Only.IsCheckedChanged += async (_, _) => { if (!updating) await Filter(); };
         Gallery.IsCheckedChanged += async (_, _) => { if (!updating) await Filter(); };

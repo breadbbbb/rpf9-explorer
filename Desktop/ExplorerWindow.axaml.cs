@@ -59,6 +59,8 @@ public partial class ExplorerWindow : Window
         InitializeComponent();
         Sources.ItemsSource = new[] { new SourceItem(null) }; Sources.SelectedIndex = 0;
         WireTools();
+        if (Application.Current is Application application)
+            application.ActualThemeVariantChanged += OnActualThemeVariantChanged;
         OpenFiles.Click += async (_, _) => { var files = await StorageProvider.OpenFilePickerAsync(new() { AllowMultiple = true, Title = "Open archives or resources" }); await OpenPaths(files.Select(f => f.TryGetLocalPath()).OfType<string>()); };
         OpenDirectory.Click += async (_, _) => { var dirs = await StorageProvider.OpenFolderPickerAsync(new() { Title = "Open archive folder" }); await OpenPaths(dirs.Select(f => f.TryGetLocalPath()).OfType<string>()); };
         Configure.Click += async (_, _) => await ConfigureDecoder();
